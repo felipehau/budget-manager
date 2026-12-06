@@ -11,3 +11,4 @@ wheels/
 
 # personal data file created by the tool
 data/transactions.csv
+.DS_Store
