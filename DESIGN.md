@@ -1,0 +1,5 @@
+# Design Rationale
+
+The biggest choice I made was splitting the program into separate files, where each one only does one thing. `cli.py` reads what you type and prints the results, `services.py` does the actual budget logic, `storage.py` reads and writes the CSV, and `validation.py` is the only place where the input gets checked. 
+At first this felt like a lot of files for such a small program, and honestly that is the trade-off. But it made sense once I started testing, because I could test the budget logic directly without typing commands or creating files every time. It also means every rule, like "the amount must be bigger than 0", is written only once, so it works the same no matter if the data comes from the command line or from the file. 
+One decision that came out of this was what to do with broken rows in the file. The program skips them and shows a warning, but `add` and `undo` refuse to save until they are fixed. I did this because saving would otherwise just delete those rows without telling anyone, and I think a clear error is better than losing data quietly.
