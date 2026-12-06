@@ -5,7 +5,7 @@ from dataclasses import dataclass
 # Allowed values (controlled vocabulary). Anything else is rejected.
 KINDS = ("expense", "income")
 CATEGORIES = ("food", "transport", "housing", "entertainment", "health", "salary", "other")
-CURRENCIES = ("EUR",)
+CURRENCIES = ("EUR", "USD")
 
 # Column order used in the CSV file.
 FIELDS = ["id", "date", "kind", "category", "amount", "currency"]
