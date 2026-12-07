@@ -11,7 +11,7 @@ Examples:
 import argparse
 import sys
 
-from budget_manager import services, storage
+from budget_manager import analysis, services, storage
 
 DEFAULT_FILE = "data/transactions.csv"
 
@@ -37,17 +37,87 @@ def build_parser():
     summary = commands.add_parser("summary", help="show income, expenses and balance")
     summary.add_argument("--month", default=None, help="YYYY-MM, e.g. 2026-09")
     commands.add_parser("undo", help="remove the last transaction (also from the file)")
+
+    analyze_parser = commands.add_parser("analyze", help="pandas analysis of a CSV file")
+    analyze_parser.add_argument("path", help="CSV file to analyse")
+
+    filter_parser = commands.add_parser("filter", help="show transactions of one month and/or category")
+    filter_parser.add_argument("path", help="CSV file to analyse")
+    filter_parser.add_argument("--month", default=None, help="YYYY-MM, e.g. 2026-12")
+    filter_parser.add_argument("--category", default=None, help="e.g. food")
+
+    export_parser = commands.add_parser("export", help="export monthly summary and category ranking")
+    export_parser.add_argument("path", help="CSV file to analyse")
+    export_parser.add_argument("--out", default="reports", help="output folder (default: reports)")
+
     return parser
 
 
 def print_error(message):
-    """Errors go to stderr, so normal output on stdout stays clean."""
+    """
+    Errors go to stderr, so normal output on stdout stays clean.
+    """
     print(f"error: {message}", file=sys.stderr)
 
 
+def run_analysis(args):
+    """
+    Run the pandas commands: analyze, filter and export.
+    """
+    try:
+        df = analysis.load_csv(args.path)
+    except (FileNotFoundError, ValueError) as error:
+        print_error(error)
+        return 1
+
+    valid, invalid = analysis.validate(df)
+    for index, problem in invalid.iterrows():
+        print(f"warning: row {problem['row']} (id {problem['id']}): {problem['reason']}", file=sys.stderr)
+    if valid.empty:
+        print_error("there are no valid transactions to analyse.")
+        return 1
+
+    if args.command == "analyze":
+        print(f"Valid rows: {len(valid)}, invalid rows: {len(invalid)}\n")
+        print("Overview")
+        print(analysis.overview(valid).to_string(index=False))
+        print("\nMonthly summary")
+        print(analysis.monthly_summary(valid).to_string(index=False))
+        print("\nExpenses by category (percent of all expenses in the same currency)")
+        print(analysis.category_ranking(valid).to_string(index=False))
+        for currency in analysis.currencies_without_expenses(valid):
+            print(f"{currency}: no expenses, so the category percentages are N/A")
+
+    elif args.command == "filter":
+        selected = analysis.filter_transactions(valid, args.month, args.category)
+        if selected.empty:
+            print("No transactions match this filter.")
+            return 0
+        columns = ["id", "date", "kind", "category", "amount", "currency"]
+        print(selected[columns].to_string(index=False))
+        print("\nTotals for this selection")
+        print(analysis.overview(selected).to_string(index=False))
+
+    elif args.command == "export":
+        try:
+            exported_files = analysis.export_reports(valid, args.out, args.path)
+        except ValueError as error:
+            print_error(error)
+            return 1
+        for exported_file in exported_files:
+            print(f"Exported {exported_file}")
+
+    return 0
+
+
 def main(argv=None):
-    """Run one command. Returns the exit code: 0 = success, 1 = error."""
+    """
+    Run one command. Returns the exit code: 0 = success, 1 = error.
+    """
     args = build_parser().parse_args(argv)
+
+    if args.command in ("analyze", "filter", "export"):
+        return run_analysis(args)
 
     transactions, load_errors = storage.load_transactions(args.file)
     for message in load_errors:

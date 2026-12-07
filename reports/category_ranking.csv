@@ -1,0 +1,9 @@
+currency,category,total_expenses,percent_of_expenses
+EUR,housing,1300.0,71.8
+EUR,food,242.45,13.4
+EUR,health,95.9,5.3
+EUR,transport,82.4,4.6
+EUR,entertainment,69.0,3.8
+EUR,other,19.99,1.1
+USD,entertainment,90.0,50.0
+USD,transport,90.0,50.0
