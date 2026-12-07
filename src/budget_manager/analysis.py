@@ -80,3 +80,92 @@ def validate(df):
 
     invalid = invalid[["row", "id", "reason"]].fillna({"id": "(missing)"})
     return valid, invalid
+
+
+
+def filter_transactions(df, month=None, category=None):
+    """
+    Keep only one year-month (YYYY-MM) and/or one category. None means no filter.
+    """
+    if month is not None:
+        df = df[df["month"] == month]
+    if category is not None:
+        df = df[df["category"] == category]
+    return df
+
+
+def totals(df, group_columns):
+    """
+    Income, expenses and balance for each group. Currencies are never mixed,
+    because 'currency' is always one of the group columns.
+    """
+    income = df[df["kind"] == "income"].groupby(group_columns)["amount"].sum()
+    expenses = df[df["kind"] == "expense"].groupby(group_columns)["amount"].sum()
+
+    result = pd.DataFrame({"income": income, "expenses": expenses}).fillna(0)
+    result["balance"] = result["income"] - result["expenses"]
+    return result.round(2).reset_index()
+
+
+def overview(df):
+    """
+    Number of transactions, total income, total expenses and balance per currency.
+    """
+    result = totals(df, ["currency"])
+    counts = df.groupby("currency")["id"].count().reset_index(name="transactions")
+    return counts.merge(result, on="currency")
+
+
+def monthly_summary(df):
+    """
+    Income, expenses and balance for each currency and year-month.
+    """
+    return totals(df, ["currency", "month"])
+
+
+def category_ranking(df):
+    """
+    Total spending per category, highest first, with each category's share of
+    the total expenses in the same currency (denominator = all expenses in that currency).
+    """
+    expenses = df[df["kind"] == "expense"]
+    ranking = expenses.groupby(["currency", "category"])["amount"].sum().reset_index(name="total_expenses")
+
+    currency_total = ranking.groupby("currency")["total_expenses"].transform("sum")
+    ranking["percent_of_expenses"] = (ranking["total_expenses"] / currency_total * 100).round(1)
+
+    ranking = ranking.sort_values(["currency", "total_expenses"], ascending=[True, False])
+    ranking["total_expenses"] = ranking["total_expenses"].round(2)
+    return ranking.reset_index(drop=True)
+
+
+def currencies_without_expenses(df):
+    """
+    Currencies in the data that have no expenses: their percentages are N/A.
+    """
+    with_expenses = set(df[df["kind"] == "expense"]["currency"])
+    result = []
+    for currency in sorted(set(df["currency"])):
+        if currency not in with_expenses:
+            result.append(currency)
+    return result
+
+
+
+def export_reports(df, output_folder, source_path):
+    """
+    Write monthly_summary.csv and category_ranking.csv to output_folder.
+    Returns the two paths. Refuses to overwrite the original transaction file.
+    """
+    output_folder = Path(output_folder)
+    output_folder.mkdir(parents=True, exist_ok=True)
+    monthly_path = output_folder / "monthly_summary.csv"
+    ranking_path = output_folder / "category_ranking.csv"
+
+    for path in (monthly_path, ranking_path):
+        if path.resolve() == Path(source_path).resolve():
+            raise ValueError(f"refusing to overwrite the original file '{source_path}'.")
+
+    monthly_summary(df).to_csv(monthly_path, index=False)
+    category_ranking(df).to_csv(ranking_path, index=False)
+    return monthly_path, ranking_path
