@@ -1,4 +1,4 @@
-# Personal Budget Manager — Release 1
+# A Personal Budget Manager
 
 This is my first version of a small budget manager that runs in the terminal. You can add income and expenses, list them, and see a summary of where the money goes. Everything gets saved in a CSV file, so the data is still there the next time you open it.
 
@@ -79,7 +79,73 @@ budget-manager/
 
 This is only Release 1, so there are some things it can't do yet:
 
-- Only EUR works. Other currencies are rejected, because converting between them would be a whole topic on its own.
+- Only EUR and USD are accepted. Other currencies are rejected, because converting between them would be a whole topic on its own.
 - The categories are a fixed list in `models.py`. For a new one you have to change the code.
 - If the data file has broken rows, `add` and `undo` won't save until you fix them. I did this on purpose, because otherwise saving would delete the broken rows without telling anyone.
 - `undo` only removes the last transaction. You can't delete a specific one yet, which is probably the first thing I would add next.
+
+
+## Release 2: pandas analysis
+
+The second release adds analysis of a whole CSV file with pandas. The file still needs the same six columns: id, date, kind, category, amount, currency. Allowed currencies are now EUR and USD.
+
+### Commands
+
+Analyse a file (overview, monthly summary, expenses by category with percentages):
+```
+uv run budget analyze data/transactions_valid.csv
+```
+
+Filter by year-month and/or category:
+```
+uv run budget filter data/transactions_valid.csv --month 2026-09 --category food
+```
+
+Export the monthly summary and the category ranking as CSV files (written into `reports/`; the original file is never changed):
+```
+uv run budget export data/transactions_valid.csv
+```
+
+Try the file with broken rows to see the validation:
+```
+uv run budget analyze data/transactions_invalid.csv
+```
+
+### Example
+
+```
+Overview
+currency  transactions  income  expenses  balance
+     EUR            20  3770.0   1809.74  1960.26
+     USD             4   300.0    180.00   120.00
+```
+
+The category percentage is each category's share of **all expenses in the same currency**. If a currency has no expenses, its percentages are shown as N/A.
+
+### Rules for invalid rows
+
+A row is invalid if its id is missing or repeated, its date is not a real YYYY-MM-DD date, its kind or category is not in the allowed list, its amount is missing, not a number, not finite or not above 0, or its currency is not EUR or USD. Invalid rows are listed with their line number and reason, left out of the analysis, and never deleted from the file. For a duplicated id, the first row is kept and the later ones are flagged.
+
+### Tests
+
+```
+uv run pytest
+```
+
+24 tests: the 14 from Release 1 plus 10 for the analysis (normal summary, filter, boundaries such as an empty file or a currency without expenses, invalid data, and an export/read-back check).
+
+### Findings from the sample data
+
+- Housing is by far the biggest cost: 1300.00 EUR, which is 71.8% of all EUR expenses.
+- EUR spending went up from 854.85 in September to 954.89 in October (+100.04), so the monthly balance dropped from 1065.15 to 895.11.
+- Limitation: the data only covers two months of made-up transactions, and EUR and USD can't be compared or combined because there are no exchange rates, so these numbers say nothing about a real budget.
+
+### Known limitations (Release 2)
+
+- No currency conversion, so there is no single total across EUR and USD.
+- Values must match exactly: "Food" or " EUR" with a space count as invalid instead of being fixed automatically.
+- The analysis only reads files; it doesn't edit or delete transactions.
+
+### Reviewed version
+
+Commit: `COMMIT_ID`

@@ -157,15 +157,18 @@ def export_reports(df, output_folder, source_path):
     Write monthly_summary.csv and category_ranking.csv to output_folder.
     Returns the two paths. Refuses to overwrite the original transaction file.
     """
-    output_folder = Path(output_folder)
-    output_folder.mkdir(parents=True, exist_ok=True)
-    monthly_path = output_folder / "monthly_summary.csv"
-    ranking_path = output_folder / "category_ranking.csv"
 
-    for path in (monthly_path, ranking_path):
-        if path.resolve() == Path(source_path).resolve():
-            raise ValueError(f"refusing to overwrite the original file '{source_path}'.")
+    folder = Path(output_folder)
+    folder.mkdir(parents=True, exist_ok=True)
 
-    monthly_summary(df).to_csv(monthly_path, index=False)
+    summary_path = folder / "monthly_summary.csv"
+    ranking_path = folder / "category_ranking.csv"
+    original = Path(source_path).resolve()
+
+    if summary_path.resolve() == original or ranking_path.resolve() == original:
+        raise ValueError(f"refusing to overwrite the original file '{source_path}'.")
+
+    monthly_summary(df).to_csv(summary_path, index=False)
     category_ranking(df).to_csv(ranking_path, index=False)
-    return monthly_path, ranking_path
+
+    return summary_path, ranking_path
