@@ -148,4 +148,4 @@ uv run pytest
 
 ### Reviewed version
 
-Commit: `COMMIT_ID`
+Commit: `6be8fe0`
