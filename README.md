@@ -65,14 +65,16 @@ There is also a test that saves and loads the data again to make sure nothing ch
 
 ```
 budget-manager/
-├── data/sample_transactions.csv
+├── data/                  # sample_transactions.csv, transactions_valid.csv, transactions_invalid.csv
+├── reports/               # exported monthly_summary.csv and category_ranking.csv
 ├── src/budget_manager/
-│   ├── models.py        # what a transaction looks like
-│   ├── validation.py    # input checks and error messages
-│   ├── services.py      # add, filter, summary, undo
-│   ├── storage.py       # reading and writing the CSV
-│   └── cli.py           # the terminal commands
-└── tests/test_budget.py
+│   ├── models.py          # what a transaction looks like
+│   ├── validation.py      # input checks and error messages
+│   ├── services.py        # add, filter, summary, undo
+│   ├── storage.py         # reading and writing the CSV
+│   ├── analysis.py        # pandas analysis (Release 2)
+│   └── cli.py             # the terminal commands
+└── tests/                 # test_budget.py and test_analysis.py
 ```
 
 ## Known limitations
